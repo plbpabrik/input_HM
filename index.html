@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recording HM Unit PKS - PT. Perkebunan Lembah Bhakti</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jQuery & Select2 CSS/JS (Dropdown Searchable) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        /* Kustomisasi tampilan Select2 agar menyatu dengan Dark Theme Tailwind */
+        .select2-container--default .select2-selection--single {
+            background-color: #0f172a !important;
+            border-color: #334155 !important;
+            height: 48px !important;
+            border-radius: 0.75rem !important;
+            display: flex !important;
+            align-items: center !important;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            color: #f8fafc !important;
+            padding-left: 1rem !important;
+            font-weight: 600;
+        }
+        .select2-dropdown {
+            background-color: #1e293b !important;
+            border-color: #334155 !important;
+            color: #f8fafc !important;
+        }
+        .select2-search__field {
+            background-color: #0f172a !important;
+            color: #f8fafc !important;
+            border-color: #334155 !important;
+            border-radius: 0.5rem !important;
+        }
+        .select2-results__option--highlighted[aria-selected] {
+            background-color: #10b981 !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col justify-between p-4">
+
+    <div class="max-w-lg w-full mx-auto my-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+        
+        <!-- Header -->
+        <div class="border-b border-slate-800 pb-4 flex items-center justify-between">
+            <div>
+                <h1 class="text-2xl font-extrabold text-emerald-400">Recording HM Unit</h1>
+                <p class="text-xs text-slate-400 mt-1">PT. Perkebunan Lembah Bhakti — Mill Processing</p>
+            </div>
+            <div class="p-2 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
+                <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                </svg>
+            </div>
+        </div>
+
+        <form id="hmForm" class="space-y-5">
+            
+            <!-- Tanggal & Nama Operator -->
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Tanggal</label>
+                    <input type="date" id="tanggal" class="w-full bg-slate-950 border border-slate-800 text-white rounded-xl p-3 text-sm focus:outline-none focus:border-emerald-500 font-semibold" required>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Nama Operator</label>
+                    <input type="text" id="nama_operator" placeholder="Nama Operator" class="w-full bg-slate-950 border border-slate-800 text-white rounded-xl p-3 text-sm focus:outline-none focus:border-emerald-500 font-semibold" required>
+                </div>
+            </div>
+
+            <!-- Dropdown Stasiun (Dinamis dari master_unit) -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Pilih Stasiun</label>
+                <select id="stasiun" class="w-full bg-slate-950 border border-slate-800 text-white rounded-xl p-3 text-sm focus:outline-none focus:border-emerald-500 font-semibold" required>
+                    <option value="" disabled selected>Memuat data stasiun...</option>
+                </select>
+            </div>
+
+            <!-- Dropdown Nama Unit (Searchable Select2) -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Nama Unit (Pilih / Ketik)</label>
+                <select id="nama_unit" class="w-full" required disabled>
+                    <option value="">Pilih Stasiun Terlebih Dahulu</option>
+                </select>
+            </div>
+
+            <!-- Box Info HM Terakhir -->
+            <div id="infoLastHM" class="hidden bg-slate-950 border border-slate-800 p-3.5 rounded-xl flex justify-between items-center text-xs">
+                <span class="text-slate-400 font-medium">HM Terakhir Terrekam:</span>
+                <span class="text-emerald-400 font-black text-base" id="valLastHM">0.0</span>
+            </div>
+
+            <!-- Input HM Saat Ini -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">HM Saat Ini (HM Input)</label>
+                <input type="number" step="0.1" id="hm_saat_ini" placeholder="0.0" class="w-full bg-slate-950 border border-slate-800 text-white rounded-xl p-3 text-xl font-black text-emerald-400 focus:outline-none focus:border-emerald-500" required>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" id="btnSubmit" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-lg shadow-emerald-500/20">
+                Simpan Record HM
+            </button>
+        </form>
+    </div>
+
+    <!-- Footer Copyright Supriyanto -->
+    <footer class="text-center py-4 text-xs font-medium text-slate-500">
+        © <span id="current-year">2026</span> <strong class="text-slate-400">Supriyanto</strong> — PT. Perkebunan Lembah Bhakti
+    </footer>
+
+    <script>
+        // Konfigurasi Supabase Project
+        const SUPABASE_URL = 'https://celudnlmwqceqoajnhjl.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_6pySyLWKl27Sn4qx_iJftA_mHbtY8WY';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let allMasterUnits = [];
+        let lastHMValue = 0;
+
+        $(document).ready(async function() {
+            document.getElementById('current-year').innerText = new Date().getFullYear();
+            document.getElementById('tanggal').valueAsDate = new Date();
+
+            // Inisialisasi Select2
+            $('#nama_unit').select2({
+                placeholder: "Ketik nama unit...",
+                allowClear: true
+            });
+
+            // 1. Load data master_unit diurutkan berdasarkan display_order
+            const { data: units, error } = await supabaseClient
+                .from('master_unit')
+                .select('stasiun, nama_unit, display_order')
+                .order('display_order', { ascending: true })
+                .order('nama_unit', { ascending: true });
+
+            if (error) {
+                alert('Gagal mengambil data master unit: ' + error.message);
+                return;
+            }
+
+            allMasterUnits = units;
+
+            // 2. Isi Dropdown Stasiun secara unik
+            const uniqueStations = [...new Set(units.map(item => item.stasiun))];
+            const $stasiunSelect = $('#stasiun');
+            
+            $stasiunSelect.empty().append('<option value="" disabled selected>-- Pilih Stasiun --</option>');
+            uniqueStations.forEach(stasiun => {
+                if (stasiun) {
+                    $stasiunSelect.append(new Option(stasiun, stasiun));
+                }
+            });
+
+            // 3. Filter Unit berdasarkan Stasiun yang dipilih
+            $('#stasiun').on('change', function() {
+                const selectedStation = $(this).val();
+                const $unitSelect = $('#nama_unit');
+                
+                $unitSelect.empty().append('<option value="">-- Pilih Unit --</option>');
+                
+                const filteredUnits = allMasterUnits.filter(item => item.stasiun === selectedStation);
+                
+                filteredUnits.forEach(item => {
+                    $unitSelect.append(new Option(item.nama_unit, item.nama_unit));
+                });
+                
+                $unitSelect.prop('disabled', false).trigger('change.select2');
+                $('#infoLastHM').addClass('hidden');
+            });
+
+            // 4. Ambil HM Terakhir secara eksplisit dari TABEL hm_palm_oil
+            $('#nama_unit').on('change', async function() {
+                const selectedUnit = $(this).val();
+                if (!selectedUnit) return;
+
+                const { data, error } = await supabaseClient
+                    .from('hm_palm_oil')
+                    .select('hm_saat_ini')
+                    .eq('nama_unit', selectedUnit)
+                    .order('id', { ascending: false })
+                    .limit(1);
+
+                if (!error && data && data.length > 0) {
+                    lastHMValue = parseFloat(data[0].hm_saat_ini) || 0;
+                    $('#valLastHM').text(lastHMValue.toLocaleString('id-ID'));
+                } else {
+                    lastHMValue = 0;
+                    $('#valLastHM').text('Belum ada record (0)');
+                }
+                $('#infoLastHM').removeClass('hidden');
+            });
+
+            // 5. Submit Form: Poin No. 2 (Eksplisit Insert ke hm_palm_oil & Ambil Returning Data)
+            $('#hmForm').on('submit', async function(e) {
+                e.preventDefault();
+
+                const inputHM = parseFloat($('#hm_saat_ini').val());
+
+                // Validasi agar HM tidak mundur
+                if (lastHMValue > 0 && inputHM < lastHMValue) {
+                    alert(`Peringatan: HM baru (${inputHM}) tidak boleh lebih kecil dari HM terakhir (${lastHMValue})!`);
+                    return;
+                }
+
+                const payload = {
+                    tanggal: $('#tanggal').val(),
+                    nama_operator: $('#nama_operator').val(),
+                    stasiun: $('#stasiun').val(),
+                    nama_unit: $('#nama_unit').val(),
+                    hm_saat_ini: inputHM
+                };
+
+                $('#btnSubmit').prop('disabled', true).text('Menyimpan Data...');
+
+                // EKSEKUSI INSERT LANGSUNG KE TABEL TRANSAKSI (hm_palm_oil)
+                const { data, error } = await supabaseClient
+                    .from('hm_palm_oil')
+                    .insert([payload])
+                    .select();
+
+                if (error) {
+                    console.error("Detail Error Supabase:", error);
+                    alert('Gagal menyimpan: ' + error.message);
+                } else {
+                    alert('Data HM berhasil tersimpan!');
+                    $('#hm_saat_ini').val('');
+                    // Refresh info HM terakhir
+                    $('#nama_unit').trigger('change');
+                }
+
+                $('#btnSubmit').prop('disabled', false).text('Simpan Record HM');
+            });
+        });
+    </script>
+</body>
+</html>
